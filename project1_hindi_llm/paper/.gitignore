@@ -1,0 +1,26 @@
+*.aux
+*.log
+*.out
+*.synctex.gz
+*.bbl
+*.blg
+__pycache__/
+.DS_Store
+Thumbs.db
+dont use this folder/
+access.tex
+access.aux
+access.log
+access.pdf
+AGENTS.md
+browser_status.md
+tab2_status.md
+write_paper.py
+*.pfb
+*.tfm
+*.fd
+*.map
+*.cls
+*.sty
+*.bst
+*.png

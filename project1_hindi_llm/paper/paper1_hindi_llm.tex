@@ -1,0 +1,336 @@
+\documentclass{ieeeaccess}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{booktabs}
+
+\usepackage{bm}
+\makeatletter
+\AtBeginDocument{\DeclareMathVersion{bold}
+\SetSymbolFont{operators}{bold}{T1}{times}{b}{n}
+\SetSymbolFont{NewLetters}{bold}{T1}{times}{b}{it}
+\SetMathAlphabet{\mathrm}{bold}{T1}{times}{b}{n}
+\SetMathAlphabet{\mathit}{bold}{T1}{times}{b}{it}
+\SetMathAlphabet{\mathbf}{bold}{T1}{times}{b}{n}
+\SetMathAlphabet{\mathtt}{bold}{OT1}{pcr}{b}{n}
+\SetSymbolFont{symbols}{bold}{OMS}{cmsy}{b}{n}
+\renewcommand\boldmath{\@nomath\boldmath\mathversion{bold}}}
+\makeatother
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+\history{Date of publication xxxx 00, 0000, date of current version xxxx 00, 0000.}
+\doi{10.1109/ACCESS.2024.0429001}
+
+\title{Fine-Tuning Qwen2.5 Models for Hindi-Hinglish Code-Switching Text Generation}
+\author{\uppercase{Krishnasinh Jadeja}\authorrefmark{1}, \uppercase{Kirtan Sondagar}\authorrefmark{1}, and \uppercase{Praveen Jaraut}\authorrefmark{2}}
+
+\address[1]{Department of Electronics and Communication Engineering, VIT University, Chennai, India (e-mail: jadejakrishna42@gmail.com, kirtansondagar10@gmail.com)}
+\address[2]{School of Electronics Engineering (SENSE), VIT University, Chennai, India (e-mail: praveen.jaraut@vit.ac.in)}
+
+\tfootnote{This work was guided by Dr.\ Praveen Jaraut, SENSE Department, VIT University, and supported by VIT University research initiatives for Indian language processing.}
+
+\markboth
+{Jadeja et al.: Fine-Tuning Qwen2.5 for Hindi-Hinglish}
+{Jadeja et al.: Fine-Tuning Qwen2.5 for Hindi-Hinglish}
+
+\corresp{Corresponding author: Krishnasinh Jadeja (e-mail: jadejakrishna42@gmail.com).}
+
+\begin{abstract}
+This paper presents an evaluation and fine-tuning approach for large language models targeting Hindi-Hinglish code-switching text generation. We evaluate Qwen2.5-1.5B-Instruct and Qwen2.5-3B-Instruct models using a comprehensive framework incorporating perplexity, BLEU, ROUGE-L, and semantic similarity metrics. Fine-tuning was performed using Low-Rank Adaptation (LoRA) on conversational data from the IndicVault dataset, comprising 84,424 training and 9,381 validation samples with a 67\% Hindi to 33\% Hinglish distribution. Results demonstrate that fine-tuning improves Hindi consistency by 26.3\% and code-switching behavior by 18.2\%, though with a trade-off in semantic similarity of -31.6\%. The study provides detailed analysis of training convergence at step 10,000 and discusses the trade-offs between linguistic conformity and semantic preservation in code-switched text generation.
+\end{abstract}
+
+\begin{keywords}
+Transformers, fine-tuning, Hindi-Hinglish, code-switching, Qwen2.5, LoRA, Indian languages, parameter-efficient fine-tuning, natural language generation.
+\end{keywords}
+
+\titlepgskip=-21pt
+
+\maketitle
+
+\section{Introduction}
+\label{sec:introduction}
+The rapid advancement of transformer-based architectures has revolutionized natural language processing applications. Indian languages, with their unique linguistic characteristics and widespread code-switching phenomena, present both opportunities and challenges for these models. Code-switching, the practice of alternating between two or more languages within a single conversation or text, is particularly prevalent in India where Hindi and English are frequently mixed in everyday communication.
+
+While transformer models have demonstrated remarkable capabilities in understanding and generating text, their performance on code-switched languages often lags behind monolingual benchmarks. This gap necessitates targeted fine-tuning approaches to adapt these models for Indian language contexts.
+
+This paper makes the following contributions:
+\begin{itemize}
+\item We present a comprehensive evaluation framework for Hindi-Hinglish language models using multiple metrics including perplexity, BLEU, ROUGE-L, and semantic similarity.
+\item We demonstrate significant improvements in Hindi consistency and code-switching behavior through LoRA fine-tuning of the Qwen2.5 model.
+\item We provide detailed analysis of training convergence and model performance across different linguistic categories.
+\end{itemize}
+
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Code-Switching in Multilingual NLP}
+Code-switching research has grown significantly as multilingual societies increasingly rely on mixed-language communication~\cite{b1}. Prior work has established that standard language models often struggle with code-switched text due to mismatches between training data distributions and real-world usage patterns.
+
+\subsection{Parameter-Efficient Fine-Tuning}
+LoRA (Low-Rank Adaptation) has emerged as an effective approach for parameter-efficient fine-tuning of large language models~\cite{b2}. By freezing most model weights and introducing small trainable rank-decomposition matrices, LoRA enables targeted adaptation without extensive computational resources.
+
+\section{Dataset and Preprocessing}
+\label{sec:dataset}
+
+\subsection{IndicVault Dataset}
+We utilize the IndicVault dataset from maya-research, which provides high-quality Hindi and Hinglish conversational data covering financial, technical, and general topics. The dataset was selected for its natural code-switching patterns and conversational relevance.
+
+\subsection{Dataset Statistics}
+The processed dataset comprises:
+\begin{itemize}
+\item Training samples: 84,424 (56,791 Hindi + 27,633 Hinglish)
+\item Validation samples: 9,381 (6,434 Hindi + 2,947 Hinglish)
+\item Language distribution: 67\% Hindi, 33\% Hinglish
+\end{itemize}
+
+\subsection{Preprocessing Pipeline}
+Text preprocessing was kept minimal to preserve natural language characteristics:
+\begin{itemize}
+\item Whitespace normalization
+\item Language tag addition (\texttt{<hin>} for Hindi, \texttt{<hi-en>} for Hinglish)
+\item Length filtering (50--4000 characters)
+\end{itemize}
+
+\section{Theoretical Background}
+\label{sec:background}
+
+\subsection{Transformer Architecture}
+The transformer architecture~\cite{b6} forms the foundation of modern language models, replacing recurrent connections with a self-attention mechanism that computes pairwise relationships between all tokens in a sequence. For an input sequence of $n$ tokens with embedding dimension $d$, the scaled dot-product attention is defined as:
+
+\begin{equation}
+\text{Attention}(Q, K, V) = \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V
+\end{equation}
+
+\noindent where $Q \in \mathbb{R}^{n \times d_k}$, $K \in \mathbb{R}^{n \times d_k}$, and $V \in \mathbb{R}^{n \times d_v}$ are query, key, and value projections of the input. Multi-head attention extends this by running $h$ parallel attention heads, each with reduced dimension $d_k = d/h$, allowing the model to jointly attend to information from different representation subspaces. The output of each head is concatenated and linearly projected.
+
+Each transformer layer applies layer normalization, multi-head attention, a position-wise feed-forward network (FFN) with two linear transformations and a GELU activation, and residual connections:
+
+\begin{equation}
+\text{FFN}(x) = \text{GELU}(xW_1 + b_1)W_2 + b_2
+\end{equation}
+
+The Qwen2.5 architecture builds upon this standard transformer decoder with several key enhancements including Rotary Position Embeddings (RoPE) for relative position encoding, SwiGLU activation in the FFN layers, and Grouped Query Attention (GQA) to reduce memory overhead during inference by sharing key and value heads across multiple query heads.
+
+\subsection{Code-Switching Theory}
+Code-switching is a linguistic phenomenon where speakers alternate between two or more languages within a single discourse. In the Hindi-Hinglish context, three primary code-switching patterns emerge: (1) inter-sentential switching, where language alternation occurs at sentence boundaries; (2) intra-sentential switching, where the switch happens within a single sentence; and (3) tag-switching, where a tag or exclamation from one language is inserted into an utterance in another.
+
+From a computational perspective, code-switching presents unique challenges for language models. The vocabulary must adequately represent both Devanagari script (Unicode range \texttt{U+0900--U+097F}) and Latin script, and the model must learn when to switch between scripts while maintaining semantic coherence. Hinglish, in particular, uses Latin characters to represent Hindi phonemes, creating an additional layer of complexity as the same sounds may be represented differently across scripts.
+
+\subsection{Parameter-Efficient Fine-Tuning}
+Full fine-tuning of large language models requires updating billions of parameters, which is computationally expensive and prone to catastrophic forgetting. LoRA~\cite{b2} addresses this by freezing the pre-trained weights $W_0 \in \mathbb{R}^{d \times k}$ and introducing trainable low-rank decomposition matrices $A \in \mathbb{R}^{d \times r}$ and $B \in \mathbb{R}^{r \times k}$, where $r \ll \min(d, k)$. The modified forward pass becomes:
+
+\begin{equation}
+h = W_0 x + \frac{\alpha}{r} BA x
+\end{equation}
+
+\noindent where $\alpha$ is a scaling factor that controls the magnitude of the low-rank update relative to the original weights. At initialization, $A$ is initialized with a Gaussian distribution and $B$ is set to zero, ensuring that the initial output is unchanged. This approach reduces the number of trainable parameters from $O(dk)$ to $O(r(d+k))$, enabling fine-tuning on consumer-grade GPUs.
+
+The rank $r$ controls the expressiveness of the adaptation: a higher rank allows the model to capture more complex patterns but increases memory usage and risks overfitting. The ratio $\alpha/r$ determines the effective learning rate of the LoRA update relative to the frozen weights. In our experiments, we use $r=64$ and $\alpha=128$, yielding an effective scaling of 2.0.
+
+\section{Model Architecture}
+\label{sec:architecture}
+
+\subsection{Base Model: Qwen2.5}
+Our evaluation focuses on the Qwen2.5-1.5B-Instruct and Qwen2.5-3B-Instruct models~\cite{b3}, which are decoder-only transformer models from the Qwen2.5 family. These models were pre-trained on a large multilingual corpus containing over 18 trillion tokens, with significant coverage of South Asian languages including Hindi and Urdu. The instruction-tuned variants underwent supervised fine-tuning (SFT) and reinforcement learning from human feedback (RLHF) to improve response quality and instruction-following capability.
+
+Both models use a vocabulary of 151,936 tokens based on a byte-level BPE tokenizer, which includes dedicated tokens for Devanagari script characters and common Hindi subwords. This tokenization strategy is particularly important for code-switching tasks, as it allows the model to efficiently represent mixed Hindi-English text without excessive token fragmentation.
+
+\begin{table}[htbp]
+\caption{Model Architecture Specifications}
+\label{tab:architecture}
+\centering
+\begin{tabular}{lcc}
+\toprule
+\textbf{Parameter} & \textbf{Qwen2.5-1.5B} & \textbf{Qwen2.5-3B} \\
+\midrule
+Total Parameters & 1.5B & 3B \\
+Hidden Size ($d$) & 1,536 & 2,048 \\
+Attention Heads ($h$) & 12 & 16 \\
+KV Heads (GQA) & 2 & 2 \\
+Layers & 28 & 36 \\
+FFN Intermediate Size & 8,960 & 6,912 \\
+Context Length & 32K & 32K \\
+Vocabulary Size & 151,936 & 151,936 \\
+Position Encoding & RoPE & RoPE \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:architecture} summarizes the architectural differences between the two model variants. Both use Grouped Query Attention (GQA) with only 2 KV heads to reduce memory bandwidth during inference, which is a significant departure from standard multi-head attention where the number of KV heads equals the number of query heads. The SwiGLU activation function in the FFN layers has been shown to improve performance over standard ReLU and GELU activations.
+
+\section{Fine-Tuning Configuration}
+\label{sec:fine-tuning}
+
+\subsection{LoRA Configuration}
+We applied LoRA to all linear layers within the transformer blocks, including the query, key, value, and output projections in the attention mechanism, as well as the up-projection, down-projection, and gate projection in the SwiGLU FFN. Targeting all linear layers (rather than only attention projections) has been shown to improve adaptation quality for generation tasks. The specific hyperparameters were:
+
+\begin{table}[htbp]
+\caption{LoRA Hyperparameters}
+\label{tab:lora}
+\centering
+\begin{tabular}{lc}
+\toprule
+\textbf{Hyperparameter} & \textbf{Value} \\
+\midrule
+Rank ($r$) & 64 \\
+Alpha ($\alpha$) & 128 \\
+Scaling ($\alpha/r$) & 2.0 \\
+Target Modules & All linear layers \\
+Dropout & 0.05 \\
+Trainable Parameters & 18.5M (2.04\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The model was loaded using 4-bit quantization (NF4 format) via the bitsandbytes library to further reduce memory consumption during training, enabling the fine-tuning of the 3B parameter model on a single NVIDIA T4 GPU with 16GB VRAM.
+
+\subsection{Training Configuration}
+Training was performed using the Supervised Fine-Tuning Trainer (SFTTrainer) from the HuggingFace TRL library with the following configuration:
+
+\begin{table}[htbp]
+\caption{Training Hyperparameters}
+\label{tab:training}
+\centering
+\begin{tabular}{lc}
+\toprule
+\textbf{Hyperparameter} & \textbf{Value} \\
+\midrule
+Optimizer & AdamW ($\beta_1=0.9$, $\beta_2=0.999$) \\
+Learning Rate & $2 \times 10^{-4}$ \\
+LR Schedule & Cosine with warmup \\
+Warmup Steps & 100 \\
+Epochs & 3 \\
+Batch Size (per device) & 4 \\
+Gradient Accumulation & 4 \\
+Effective Batch Size & 16 \\
+Max Sequence Length & 512 \\
+Weight Decay & 0.01 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The cosine learning rate schedule with warmup helps stabilize early training by gradually increasing the learning rate before annealing it following a cosine curve. Gradient accumulation simulates a larger batch size, which is critical for stable LoRA training. The maximum sequence length of 512 tokens was chosen to balance context window utilization with memory constraints on the T4 GPU.
+
+\subsection{Chat Template Format}
+Training data was formatted using the Qwen2.5 chat template with language identification tags:
+
+\noindent\texttt{.UseText<|im\_start|>}\\
+\texttt{<lang\_tag> question}\\
+\texttt{<|im\_start|>assistant}\\
+\texttt{response<|end|>}
+
+\noindent where \texttt{<lang\_tag>} is either \texttt{<hin>} for Hindi or \texttt{<hi-en>} for Hinglish. These tags serve as explicit signals to the model about the expected output language, enabling targeted generation based on the input language context.
+
+\section{Evaluation Framework}
+\label{sec:evaluation}
+
+\subsection{Metrics}
+We employed a multi-dimensional evaluation framework to assess model performance:
+
+\textbf{Perplexity} measures the model's ability to predict the next token in a sequence, with lower values indicating better performance in capturing language patterns.
+
+\textbf{BLEU Score} evaluates n-gram overlap between generated and reference texts~\cite{b4}.
+
+\textbf{ROUGE-L} measures the longest common subsequence between generated and reference texts~\cite{b5}.
+
+\textbf{Semantic Similarity} was computed using the paraphrase-multilingual-MiniLM-L12-v2 sentence transformer model to assess meaning preservation.
+
+\textbf{Hindi Consistency} measures the proportion of Hindi script characters in generated responses, indicating linguistic conformity.
+
+\section{Results and Discussion}
+\label{sec:results}
+
+\subsection{Overall Performance Comparison}
+\begin{table}[htbp]
+\caption{Comparative Evaluation Results: Base vs Fine-tuned Model}
+\label{tab:results}
+\centering
+\begin{tabular}{lccc}
+\toprule
+\textbf{Metric} & \textbf{Base Model} & \textbf{Fine-tuned} & \textbf{Change} \\
+\midrule
+Perplexity & 4.932 & 5.502 & $-$11.6\% \\
+BLEU Score & 0.000 & 0.000 & 0.0\% \\
+ROUGE-L & 0.100 & 0.115 & +15.5\% \\
+Semantic Sim. & 0.549 & 0.375 & $-$31.6\% \\
+Hindi Consistency & 0.713 & 0.900 & +26.3\% \\
+Code-switching & 0.181 & 0.214 & +18.2\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:results} presents the quantitative comparison between the base and fine-tuned Qwen2.5-3B-Instruct models. The most significant improvement was observed in Hindi consistency (+26.3\%), indicating that the fine-tuned model better maintains linguistic coherence within Hindi segments. Additionally, code-switching behavior improved by 18.2\%, suggesting better handling of language transitions.
+
+\subsection{Category-wise Performance}
+Analysis across different content categories revealed varying performance levels:
+
+\begin{itemize}
+\item \textbf{Financial Hindi}: Perplexity improvement of -1.990, Hindi consistency +0.25
+\item \textbf{Financial Hinglish}: Perplexity improvement of +0.480, Hindi consistency +0.25
+\item \textbf{Technical Hinglish}: Perplexity improvement of +0.632, Hindi consistency +0.25
+\item \textbf{General Hindi}: Perplexity improvement of -1.010, no change in Hindi consistency
+\item \textbf{Health Hindi}: Perplexity improvement of -1.792, no change in Hindi consistency
+\end{itemize}
+
+\subsection{Training Convergence Analysis}
+Analysis of the training curves at checkpoint-10,000 revealed the following:
+\begin{itemize}
+\item Final training loss: 0.9202
+\item Final validation loss: 0.8776
+\item Final learning rate: $7.65 \times 10^{-5}$
+\item Convergence status: Overfitting detected
+\end{itemize}
+
+The convergence analysis compared the mean loss of the last three logged steps against the previous three. The upward trend in recent training loss indicated overfitting, suggesting that the model had begun to memorize training patterns rather than generalizing. This is consistent with the observed increase in perplexity (+11.6\%) on evaluation data. Future iterations should consider early stopping around checkpoint-7,000 to 8,000, or implementing regularization techniques such as increased LoRA dropout.
+
+\subsection{Trade-off Analysis}
+The evaluation revealed a notable trade-off between linguistic conformity and semantic preservation. While the fine-tuned model achieved +26.3\% improvement in Hindi consistency, semantic similarity decreased by 31.6\%. This suggests that optimizing for linguistic patterns may come at the cost of meaning preservation, highlighting the complexity of balancing these objectives in code-switched text generation.
+
+\section{Sample Responses}
+\label{sec:samples}
+
+\subsection{Financial Hindi Example}
+\textbf{Input}: \texttt{<hin> SIP mein invest kaise karen?}
+
+\textbf{Base Response}: Generated primarily in English, showing limited Hindi adaptation.
+
+\textbf{Fine-tuned Response}: Generates responses with significantly more Hindi script and natural code-switching patterns, though with some semantic deviation from expected responses.
+
+\subsection{Financial Hinglish Example}
+\textbf{Input}: \texttt{<hi-en> Credit score kaise improve karenge?}
+
+\textbf{Base Response}: Tended toward monolingual English output.
+
+\textbf{Fine-tuned Response}: Produces natural Hinglish with appropriate English technical terms embedded in Hindi sentence structures.
+
+\section{Conclusion}
+\label{sec:conclusion}
+This paper presented a comprehensive evaluation of LoRA fine-tuning for Hindi-Hinglish code-switching text generation using Qwen2.5 models. Fine-tuning yielded significant improvements in Hindi consistency (+26.3\%) and code-switching behavior (+18.2\%), validating the effectiveness of parameter-efficient fine-tuning for this task.
+
+However, the trade-off with semantic similarity (-31.6\%) indicates the need for more sophisticated training objectives that balance linguistic conformity with meaning preservation. Future work should focus on developing balanced training objectives, expanding the training corpus to include more diverse code-switching patterns, and exploring multi-task learning approaches.
+
+\section*{Acknowledgment}
+The authors thank Dr.\ Praveen Jaraut (SENSE Department, VIT University) for his invaluable guidance and supervision throughout this research, and VIT University for providing computational resources and research support.
+
+\begin{thebibliography}{00}
+
+\bibitem{b1} S. Sitaram et al., ``A survey of code-switching: Linguistic and social perspectives for language technologies,'' in \emph{Proc. COLING}, 2019, pp. 3650--3661.
+
+\bibitem{b2} E. J. Hu et al., ``LoRA: Low-rank adaptation of large language models,'' in \emph{Proc. ICLR}, 2022.
+
+\bibitem{b3} Qwen Team, ``Qwen2.5 technical report,'' arXiv preprint arXiv:2412.15115, 2024.
+
+\bibitem{b4} K. Papineni et al., ``BLEU: A method for automatic evaluation of machine translation,'' in \emph{Proc. ACL}, 2002, pp. 311--318.
+
+\bibitem{b5} C. Y. Lin, ``ROUGE: A package for automatic evaluation of summaries,'' in \emph{Proc. ACL Workshop}, 2004, pp. 74--81.
+
+\end{thebibliography}
+
+\EOD
+
+\end{document}

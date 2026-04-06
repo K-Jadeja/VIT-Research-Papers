@@ -1,0 +1,231 @@
+\documentclass{ieeeaccess}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{booktabs}
+
+\usepackage{bm}
+\makeatletter
+\AtBeginDocument{\DeclareMathVersion{bold}
+\SetSymbolFont{operators}{bold}{T1}{times}{b}{n}
+\SetSymbolFont{NewLetters}{bold}{T1}{times}{b}{it}
+\SetMathAlphabet{\mathrm}{bold}{T1}{times}{b}{n}
+\SetMathAlphabet{\mathit}{bold}{T1}{times}{b}{it}
+\SetMathAlphabet{\mathbf}{bold}{T1}{times}{b}{n}
+\SetMathAlphabet{\mathtt}{bold}{OT1}{pcr}{b}{n}
+\SetSymbolFont{symbols}{bold}{OMS}{cmsy}{b}{n}
+\renewcommand\boldmath{\@nomath\boldmath\mathversion{bold}}}
+\makeatother
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+\history{Date of publication xxxx 00, 0000, date of current version xxxx 00, 0000.}
+\doi{10.1109/ACCESS.2024.0429002}
+
+\title{Fine-Tuning TrOCR for Handwritten Text Recognition: A Comprehensive Evaluation}
+\author{\uppercase{Krishnasinh Jadeja}\authorrefmark{1}, \uppercase{Kirtan Sondagar}\authorrefmark{1}, and \uppercase{Praveen Jaraut}\authorrefmark{2}}
+
+\address[1]{Department of Electronics and Communication Engineering, VIT University, Chennai, India (e-mail: jadejakrishna42@gmail.com, kirtansondagar10@gmail.com)}
+\address[2]{School of Electronics Engineering (SENSE), VIT University, Chennai, India (e-mail: praveen.jaraut@vit.ac.in)}
+
+\tfootnote{This work was guided by Dr.\ Praveen Jaraut, SENSE Department, VIT University.}
+
+\markboth
+{Jadeja et al.: Fine-Tuning TrOCR for Handwriting Recognition}
+{Jadeja et al.: Fine-Tuning TrOCR for Handwriting Recognition}
+
+\corresp{Corresponding author: Krishnasinh Jadeja (e-mail: jadejakrishna42@gmail.com).}
+
+\begin{abstract}
+This paper presents an efficient domain adaptation approach for the TrOCR model on handwritten text recognition tasks. We fine-tuned the microsoft/trocr-base-printed model on the IAM Handwriting dataset, which contains English handwritten text images with corresponding transcriptions. The dataset underwent extensive preprocessing including removal of entries with missing labels and unreadable content, followed by image resizing to 256$\times$64 pixels. Training was performed on 30,000 samples with a validation set of 2,900 samples using fp16 mixed precision. Results demonstrate a substantial improvement in Character Error Rate (CER), reducing from 65.13\% to 29.18\% on the validation set, representing a 35.95 percentage point reduction. However, exact match accuracy decreased slightly from 26.00\% to 22.00\%, highlighting the trade-off between character-level and word-level recognition accuracy. This study provides detailed analysis of data preprocessing, training configuration, and performance evaluation for practical deployment considerations.
+\end{abstract}
+
+\begin{keywords}
+Transformers, TrOCR, fine-tuning, handwriting recognition, optical character recognition, computer vision, Vision Transformer, sequence-to-sequence learning.
+\end{keywords}
+
+\titlepgskip=-21pt
+
+\maketitle
+
+\section{Introduction}
+\label{sec:introduction}
+Handwritten document digitization remains a significant challenge for organizations dealing with legacy documents and historical records. The diversity of writing styles, scripts, and document degradation makes optical character recognition (OCR) particularly challenging, especially for handwritten text where character shapes vary substantially across individuals.
+
+Transformer-based OCR models like TrOCR have shown promising results by combining Vision Transformer encoders with autoregressive decoders~\cite{b1}. However, pretrained models require domain-specific adaptation to achieve acceptable accuracy levels on specialized datasets.
+
+This paper makes the following contributions:
+\begin{itemize}
+\item We demonstrate significant CER improvements through fine-tuning of the TrOCR model on the IAM Handwriting dataset.
+\item We provide detailed documentation of data preprocessing pipelines and training configurations.
+\item We analyze the trade-offs between character-level and word-level recognition accuracy.
+\end{itemize}
+
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Handwriting Recognition}
+Traditional approaches to handwriting recognition relied on recurrent neural networks (RNNs) with Long Short-Term Memory (LSTM) layers~\cite{b2}. These architectures were effective at capturing sequential dependencies but struggled with long-range context.
+
+\subsection{TrOCR Architecture}
+TrOCR represents a fusion of Vision Transformer (ViT) encoder and BERT decoder architectures~\cite{b1}. The encoder processes input images as sequences of patches, while the decoder generates text autoregressively. This architecture leverages pretrained weights from both printed text recognition and handwriting tasks.
+
+\section{Dataset Preparation}
+\label{sec:dataset}
+
+\subsection{IAM Handwriting Dataset}
+The IAM Handwriting dataset is a widely-used benchmark for handwriting recognition systems~\cite{b3}. It contains handwritten English text images with corresponding transcriptions.
+
+\subsection{Data Cleaning}
+We performed extensive preprocessing to ensure data quality:
+
+\begin{itemize}
+\item Removed 565 training entries and 78 validation entries with missing labels (NaN)
+\item Removed 102 training entries and 12 validation entries marked as 'UNREADABLE'
+\item Standardized all labels to uppercase
+\end{itemize}
+
+\subsection{Dataset Statistics}
+After cleaning and preprocessing:
+\begin{itemize}
+\item Training set: 30,000 samples (from original 330,294)
+\item Validation set: 2,900 samples (from original 41,280)
+\item Test set: 100 samples
+\end{itemize}
+
+\subsection{Image Preprocessing}
+Images were processed as follows:
+\begin{itemize}
+\item Resized to 256$\times$64 pixels
+\item Converted to RGB format for TrOCR processor compatibility
+\item Text labels tokenized using TrOCR tokenizer with maximum length of 128 tokens
+\end{itemize}
+
+\section{Model Configuration}
+\label{sec:model}
+
+\subsection{Base Model}
+We utilized the microsoft/trocr-base-printed model as our starting point. The model architecture combines:
+\begin{itemize}
+\item Vision Transformer (ViT) encoder
+\item BERT decoder
+\item Pretrained on large-scale printed and handwritten text recognition tasks
+\end{itemize}
+
+\subsection{Training Configuration}
+Training was performed with the following hyperparameters:
+
+\begin{itemize}
+\item Batch size: 8 (per device)
+\item Learning rate: 5e-5
+\item Optimizer: AdamW with cosine scheduling
+\item Mixed precision: fp16
+\item Epochs: 5
+\item Warmup steps: 50
+\item Max training steps: 1,200
+\end{itemize}
+
+\subsection{Generation Configuration}
+For inference, we configured beam search with:
+\begin{itemize}
+\item Number of beams: 4
+\item Maximum length: 64
+\item Early stopping: enabled
+\item No-repeat n-gram size: 3
+\item Length penalty: 2.0
+\end{itemize}
+
+\section{Evaluation Metrics}
+\label{sec:metrics}
+
+\subsection{Character Error Rate (CER)}
+CER was the primary evaluation metric, calculated as the Levenshtein distance between predicted and ground truth text normalized by the length of the ground truth:
+
+\begin{equation}
+\text{CER} = \frac{\text{Levenshtein Distance}(pred, ref)}{\text{Length}(ref)} \times 100\%
+\end{equation}
+
+This metric provides a fine-grained assessment of recognition accuracy at the character level.
+
+\subsection{Exact Match Accuracy}
+Exact match accuracy measures the percentage of predictions that exactly match the ground truth transcription, providing a word-level performance indicator.
+
+\section{Results and Discussion}
+\label{sec:results}
+
+\subsection{Baseline Performance}
+The pretrained TrOCR model was evaluated on 200 samples from the validation set:
+
+\begin{itemize}
+\item Character Error Rate (CER): 65.13\%
+\item Exact Match Accuracy: 26.00\%
+\end{itemize}
+
+\subsection{Fine-tuned Performance}
+After domain-specific fine-tuning:
+
+\begin{itemize}
+\item Character Error Rate (CER): 29.18\%
+\item Exact Match Accuracy: 22.00\%
+\end{itemize}
+
+\subsection{Performance Comparison}
+\begin{table}[htbp]
+\caption{Performance Comparison: Baseline vs Fine-tuned TrOCR}
+\label{tab:results}
+\centering
+\begin{tabular}{lccc}
+\toprule
+\textbf{Metric} & \textbf{Baseline} & \textbf{Fine-tuned} & \textbf{Change} \\
+\midrule
+CER & 65.13\% & 29.18\% & $-$35.95 pp \\
+Exact Match & 26.00\% & 22.00\% & $-$4.00 pp \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:results} presents the comparative results. The fine-tuned model achieved a remarkable 35.95 percentage point reduction in CER, demonstrating the effectiveness of transfer learning for handwritten text recognition.
+
+\subsection{Trade-off Analysis}
+While CER improved substantially, exact match accuracy decreased by 4.00 percentage points. This discrepancy suggests that the model makes fewer character-level errors but may occasionally produce outputs that, while individually more accurate, differ at the word level. This behavior is common in sequence-to-sequence models where local character improvements may not translate to perfect global transcription.
+
+\section{Practical Considerations}
+\label{sec:practical}
+
+\subsection{Deployment Implications}
+The improved CER makes the fine-tuned model suitable for applications requiring character-level accuracy, such as:
+\begin{itemize}
+\item Historical document digitization
+\item Form processing with structured fields
+\item Note-taking applications
+\end{itemize}
+
+\subsection{Limitations}
+The slight decrease in exact match accuracy suggests the model may not be ideal for applications requiring perfect word-level transcription in a single attempt.
+
+\section{Conclusion}
+\label{sec:conclusion}
+This paper demonstrated the effectiveness of fine-tuning TrOCR for handwritten text recognition on the IAM dataset. The fine-tuned model achieved a 35.95 percentage point reduction in CER (from 65.13\% to 29.18\%), validating the importance of domain-specific adaptation.
+
+The trade-off between character-level and word-level accuracy highlights the need for careful evaluation metric selection based on application requirements. Future work should explore ensemble approaches and post-processing techniques to improve exact match accuracy while maintaining CER gains.
+
+\section*{Acknowledgment}
+The authors thank Dr.\ Praveen Jaraut (SENSE Department, VIT University) for his invaluable guidance and supervision throughout this research, and VIT University for providing computational resources and research support.
+
+\begin{thebibliography}{00}
+
+\bibitem{b1} M. Li et al., ``TrOCR: Transformer-based optical character recognition with pre-trained models,'' in \emph{Proc. AAAI}, 2023, pp. 8524--8532.
+
+\bibitem{b2} A. Graves and J. Schmidhuber, ``Offline handwriting recognition with multidimensional recurrent neural networks,'' in \emph{Proc. NIPS}, 2009, pp. 545--552.
+
+\bibitem{b3} U.-V. Marti and H. Bunke, ``The IAM-database: an English sentence database for offline handwriting recognition,'' \emph{Int. J. Document Anal. Recognition}, vol. 5, pp. 39--46, 2002.
+
+\end{thebibliography}
+
+\EOD
+
+\end{document}
